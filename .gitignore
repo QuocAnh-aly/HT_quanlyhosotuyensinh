@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Báo cáo và bản sao lưu CSDL (không đưa lên repo)
+baocao/
+sao_luu_csdl_cu/
+*.bak

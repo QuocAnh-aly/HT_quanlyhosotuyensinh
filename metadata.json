@@ -1,0 +1,6 @@
+{
+  "name": "Quản lý Hồ sơ Tuyển sinh - Học viện Kỹ thuật Quân sự",
+  "description": "Hệ thống Quản lý Tiếp nhận và Theo dõi Hồ sơ Tuyển sinh - Học viện Kỹ thuật Quân sự (MTA), hoạt động độc lập offline trên trình duyệt với phân quyền RBAC và nhật ký kiểm toán SHA-256.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
