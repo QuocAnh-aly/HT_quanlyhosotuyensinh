@@ -2,10 +2,10 @@
 
 ## Cài đặt
 
-Chạy lần lượt `01` → `09` bằng SSMS (mở file, bấm Execute) hoặc PowerShell:
+Chạy lần lượt `01` → `10` bằng SSMS (mở file, bấm Execute) hoặc PowerShell:
 
 ```powershell
-foreach ($f in '01_tao_csdl','02_thu_tuc_view','03_du_lieu_mau','04_phan_quyen','05_thu_tuc_api','06_thu_tuc_sua_xoa_isr','07_hoan_thien','08_bo_sung_bao_cao','09_diem_tu_he_thong_dao_tao') {
+foreach ($f in '01_tao_csdl','02_thu_tuc_view','03_du_lieu_mau','04_phan_quyen','05_thu_tuc_api','06_thu_tuc_sua_xoa_isr','07_hoan_thien','08_bo_sung_bao_cao','09_diem_tu_he_thong_dao_tao','10_bo_sung_trinh_sat') {
   sqlcmd -S '(localdb)\MSSQLLocalDB' -b -f 65001 -i "database\$f.sql"
 }
 ```
@@ -29,8 +29,9 @@ Tài khoản mẫu (mật khẩu `Mta@2026`): `lanhdao_hdts`, `thuky_tiepnhan`, 
 | 07 | Áp dụng yêu cầu thay đổi, tính điểm xét tuyển, điểm rủi ro, đổi mật khẩu, sao lưu |
 | 08 | Khóa theo mốc, công bố, tiêu chí phụ, điểm ưu tiên, xét bổ sung, bàn giao, nhận tệp và đối chiếu, danh mục tổ hợp/ưu tiên/tỉnh, xuất có kiểm soát, cảnh báo, cổng tra cứu, ISR tự động |
 | 09 | Điểm chỉ lấy từ tệp của hệ thống đào tạo: tiếp nhận hồ sơ không có điểm, Ban Thư ký không sửa điểm, không khóa đợt khi còn hồ sơ đủ điều kiện xét chưa có điểm |
+| 10 | Trinh sát: tiếp nhận hồ sơ có số điện thoại (mã hóa) cho quy tắc I03; Chạy quy tắc báo số dấu hiệu tìm được. Tổ hợp có cờ “Dùng xét tuyển” (C00, D01 mặc định tắt); ứng dụng đọc danh sách tổ hợp từ CSDL |
 
-Tệp mẫu cho mục 4.2 nằm trong `mau_tep/` (xem `BIEN_BAN.txt`).
+Tệp CSV mẫu (điểm thi, nguyện vọng) tải bằng nút “Tệp mẫu” trên màn hình 4.1 Xử lý điểm.
 
 ## Kết nối với ứng dụng web
 

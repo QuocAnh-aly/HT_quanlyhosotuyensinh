@@ -24,7 +24,8 @@ import {
   type IntakeCandidateDraft,
   REQUIRED_DOCUMENTS,
   type SimulatedSignedBatchPackage,
-  VALID_TO_HOP,
+  loiToHop,
+  toHopXetTuyen,
   buildSimulatedSignedBatch,
   evaluateIntakeRules,
 } from '../../../utils/intakeValidation';
@@ -67,8 +68,15 @@ export function TiepNhanHoSoView({
   const [ngaySinh, setNgaySinh] = useState('2008-05-15');
   const [gioiTinh, setGioiTinh] = useState<GioiTinh>('Nam');
   const [vung, setVung] = useState<VungTuyenSinh>('MienBac');
-  const [toHop, setToHop] = useState<ToHopXetTuyen>('A00');
+  const [toHop, setToHop] = useState<ToHopXetTuyen>(() => toHopXetTuyen(db)[0] ?? 'A00');
+  // Danh mục tổ hợp tải xong hoặc thay đổi: chọn tổ hợp hợp lệ đầu tiên nếu tổ hợp đang chọn không còn dùng
+  useEffect(() => {
+    const ds = toHopXetTuyen(db);
+    if (ds.length && !ds.includes(toHop)) setToHop(ds[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [db.TOHOP]);
   const [diaChi, setDiaChi] = useState('');
+  const [soDienThoai, setSoDienThoai] = useState('');
   const [sucKhoeDat, setSucKhoeDat] = useState(true);
   const [sucKhoeMoTa, setSucKhoeMoTa] = useState('Loại 1 — Thị lực 10/10, thể lực tốt');
   const [lyLichDat, setLyLichDat] = useState(true);
@@ -107,6 +115,7 @@ export function TiepNhanHoSoView({
       ToHop: toHop,
       CCCD: cccd,
       DiaChi: diaChi,
+      SoDienThoai: soDienThoai,
       SucKhoeDat: sucKhoeDat,
       SucKhoeMoTa: sucKhoeMoTa,
       LyLichDat: lyLichDat,
@@ -118,6 +127,7 @@ export function TiepNhanHoSoView({
       cccd,
       checkedDocIds,
       diaChi,
+      soDienThoai,
       ghiChu,
       gioiTinh,
       hoTen,
@@ -158,14 +168,14 @@ export function TiepNhanHoSoView({
   const DRAFT_KEY = 'mta_tsqs_nhap_tiep_nhan';
   const [draftNote, setDraftNote] = useState<string | null>(null);
   const draftRef = useRef<Record<string, unknown>>({});
-  draftRef.current = { maDot, maDV, soCongVan, hoTen, cccd, ngaySinh, gioiTinh, vung, toHop, diaChi, sucKhoeDat, sucKhoeMoTa, lyLichDat, lyLichMoTa, checkedDocIds, ghiChu };
+  draftRef.current = { maDot, maDV, soCongVan, hoTen, cccd, ngaySinh, gioiTinh, vung, toHop, diaChi, soDienThoai, sucKhoeDat, sucKhoeMoTa, lyLichDat, lyLichMoTa, checkedDocIds, ghiChu };
   useEffect(() => {
     try {
       const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null');
       if (d) {
         setMaDot(d.maDot); setMaDV(d.maDV); setSoCongVan(d.soCongVan); setHoTen(d.hoTen); setCccd(d.cccd);
         setNgaySinh(d.ngaySinh); setGioiTinh(d.gioiTinh); setVung(d.vung); setToHop(d.toHop);
-        setDiaChi(d.diaChi); setSucKhoeDat(d.sucKhoeDat); setSucKhoeMoTa(d.sucKhoeMoTa);
+        setDiaChi(d.diaChi); setSoDienThoai(d.soDienThoai ?? ''); setSucKhoeDat(d.sucKhoeDat); setSucKhoeMoTa(d.sucKhoeMoTa);
         setLyLichDat(d.lyLichDat); setLyLichMoTa(d.lyLichMoTa); setCheckedDocIds(d.checkedDocIds); setGhiChu(d.ghiChu);
         setDraftNote(`Đã khôi phục bản nháp lưu lúc ${d.luc}.`);
       }
@@ -199,6 +209,7 @@ export function TiepNhanHoSoView({
       setHoTen('');
       setCccd('');
       setDiaChi('');
+      setSoDienThoai('');
       setGhiChu('');
       setSucKhoeDat(true);
       setLyLichDat(true);
@@ -531,30 +542,56 @@ export function TiepNhanHoSoView({
                 <select
                   id="s-tohop"
                   value={toHop}
-                  onChange={(e) => setToHop(e.target.value as ToHopXetTuyen)}
-                  className="w-full h-9 px-2.5 text-xs font-mono bg-white border border-[#CBD5E1] rounded"
+                  onChange={(e) => setToHop(e.target.value)}
+                  className="w-full h-9 px-2.5 text-xs bg-white border border-[#CBD5E1] rounded"
                 >
-                  <option value="A00">A00 (Toán-Lý-Hóa)</option>
-                  <option value="A01">A01 (Toán-Lý-Anh)</option>
-                  <option value="D01">D01 (Không thuộc khối KT)</option>
-                  <option value="C00">C00 (Không thuộc khối KT)</option>
+                  {db.TOHOP.filter((t) => t.DungXetTuyen).map((t) => (
+                    <option key={t.MaToHop} value={t.MaToHop}>
+                      {t.MaToHop} ({t.Mon})
+                    </option>
+                  ))}
+                  {db.TOHOP.some((t) => !t.DungXetTuyen) && (
+                    <optgroup label="Không dùng xét tuyển">
+                      {db.TOHOP.filter((t) => !t.DungXetTuyen).map((t) => (
+                        <option key={t.MaToHop} value={t.MaToHop} disabled>
+                          {t.MaToHop} ({t.Mon || 'chưa đủ môn'})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
               </div>
             </div>
 
-            <div>
-              <label htmlFor="s-diachi" className="block text-xs font-medium text-[#334155] mb-1">
-                Địa chỉ thường trú <span className="text-[#B91C1C]">*</span>
-              </label>
-              <input
-                id="s-diachi"
-                type="text"
-                required
-                value={diaChi}
-                onChange={(e) => setDiaChi(e.target.value)}
-                placeholder="Số nhà, xã/phường, quận/huyện, tỉnh/thành phố..."
-                className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label htmlFor="s-diachi" className="block text-xs font-medium text-[#334155] mb-1">
+                  Địa chỉ thường trú <span className="text-[#B91C1C]">*</span>
+                </label>
+                <input
+                  id="s-diachi"
+                  type="text"
+                  required
+                  value={diaChi}
+                  onChange={(e) => setDiaChi(e.target.value)}
+                  placeholder="Số nhà, xã/phường, tỉnh/thành phố..."
+                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded"
+                />
+              </div>
+              <div>
+                <label htmlFor="s-sdt" className="block text-xs font-medium text-[#334155] mb-1">
+                  Số điện thoại
+                </label>
+                <input
+                  id="s-sdt"
+                  type="tel"
+                  inputMode="numeric"
+                  value={soDienThoai}
+                  onChange={(e) => setSoDienThoai(e.target.value)}
+                  placeholder="0912345678"
+                  className="w-full h-9 px-3 text-sm bg-white border border-[#CBD5E1] rounded font-mono"
+                />
+              </div>
             </div>
 
             {/* Health & Political Background Eligibility */}
@@ -719,12 +756,12 @@ export function TiepNhanHoSoView({
                 </span>
                 <span
                   className={
-                    VALID_TO_HOP.includes(toHop)
+                    !loiToHop(toHop, db)
                       ? 'text-[#15803D] font-semibold'
                       : 'text-[#B91C1C] font-semibold'
                   }
                 >
-                  {VALID_TO_HOP.includes(toHop)
+                  {!loiToHop(toHop, db)
                     ? 'Hợp lệ'
                     : 'Sai tổ hợp'}
                 </span>

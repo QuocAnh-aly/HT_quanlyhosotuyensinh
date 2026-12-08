@@ -44,8 +44,6 @@ const MENU: Array<[string, string, NavSection['icon'], Entry[]]> = [
   ['4', 'Xét tuyển', 'calc', [
     ['Xử lý điểm', 'tep', ['XU_LY_DIEM']],
     ['Điểm chuẩn', 'xet_tuyen'],
-    ['Điểm thi từng thí sinh', 'r:diemthi', ['XU_LY_DIEM']],
-    ['Chi tiết đối chiếu', 'r:doichieu', ['XU_LY_DIEM']],
     ['Công bố kết quả', 'r:congbo', ['THU_KY', 'LANH_DAO']],
     ['Yêu cầu thay đổi', 'r:yeucau', ['XU_LY_DIEM', 'LANH_DAO']],
   ]],

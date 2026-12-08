@@ -1000,6 +1000,12 @@ export function createSeedDatabase(): DatabaseState {
     DIEMCHUAN,
     NHAPHOC,
     KEHOACH_TIEPNHAN,
+    TOHOP: [
+      { MaToHop: 'A00', TenToHop: 'Tổ hợp A00', Mon: 'Toán – Hóa học – Vật lý', DungXetTuyen: true },
+      { MaToHop: 'A01', TenToHop: 'Tổ hợp A01', Mon: 'Toán – Tiếng Anh – Vật lý', DungXetTuyen: true },
+      { MaToHop: 'C00', TenToHop: 'Tổ hợp C00', Mon: 'Địa lý – Lịch sử – Ngữ văn', DungXetTuyen: false },
+      { MaToHop: 'D01', TenToHop: 'Tổ hợp D01', Mon: 'Toán – Ngữ văn – Tiếng Anh', DungXetTuyen: false },
+    ],
     NGUOIDUNG,
     NHATKY,
   };

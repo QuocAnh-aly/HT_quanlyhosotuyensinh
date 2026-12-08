@@ -141,7 +141,7 @@ app.get(
   authed(async (_req, user) => {
     const all = (view: string, order: string) => query(`SELECT * FROM ${view} ORDER BY ${order}`);
     const isAdmin = user.MaNhom === 'QUAN_TRI';
-    const [NGANH, DOTTS, DONVI_ST, CHITIEU, THISINH_CB, bm, hoso, THEODOI_HS, DIEMCHUAN, NHAPHOC, KEHOACH_TIEPNHAN] =
+    const [NGANH, DOTTS, DONVI_ST, CHITIEU, THISINH_CB, bm, hoso, THEODOI_HS, DIEMCHUAN, NHAPHOC, KEHOACH_TIEPNHAN, tohop] =
       await Promise.all([
         all('vw_APP_NGANH', 'MaNganh'),
         all('vw_APP_DOTTS', 'MaDot DESC'),
@@ -154,6 +154,12 @@ app.get(
         all('vw_APP_DIEMCHUAN', 'MaDot, Vung, GioiTinh DESC'),
         all('vw_APP_NHAPHOC', 'MaHS'),
         all('vw_APP_KEHOACH_TIEPNHAN', 'MaDot, MaDV'),
+        query<{ MaToHop: string; TenToHop: string; DungXetTuyen: boolean | number; Mon: string | null; SoMon: number }>(
+          `SELECT t.MaToHop, t.TenToHop, t.DungXetTuyen, COUNT(m.MaMon) AS SoMon,
+                  STRING_AGG(m.TenMon, N' – ') WITHIN GROUP (ORDER BY IIF(m.MaMon = 'TOAN', 0, 1), m.TenMon) AS Mon
+           FROM TOHOP t LEFT JOIN TOHOP_MON x ON x.MaToHop = t.MaToHop LEFT JOIN MONTHI m ON m.MaMon = x.MaMon
+           GROUP BY t.MaToHop, t.TenToHop, t.DungXetTuyen ORDER BY t.MaToHop`
+        ),
       ]);
 
     // Ban Tiếp nhận / Khám / Thẩm tra chỉ nhận dữ liệu của hồ sơ đã trúng tuyển
@@ -197,6 +203,12 @@ app.get(
         DIEMCHUAN,
         NHAPHOC: bySheet(NHAPHOC),
         KEHOACH_TIEPNHAN,
+        TOHOP: tohop.map((t) => ({
+          MaToHop: t.MaToHop.trim(),
+          TenToHop: t.TenToHop,
+          Mon: t.Mon ?? '',
+          DungXetTuyen: Boolean(t.DungXetTuyen) && t.SoMon === 3,
+        })),
         NGUOIDUNG,
         NHATKY,
       },
@@ -322,7 +334,7 @@ app.post(
       MaDot: str(d.MaDot, 10),
       MaDV: maDV,
       SoCongVan: str(d.SoCongVan, 30),
-      MaToHop: str(d.ToHop, 3),
+      MaToHop: str(d.ToHop, 3).trim().toUpperCase(),
       DiemXetTuyen: null, // chưa có điểm khi tiếp nhận; lấy từ tệp điểm của hệ thống đào tạo
       SucKhoeDat: sucKhoeDat,
       PhanLoaiSK: loai ? Number(loai) : null,
@@ -332,6 +344,7 @@ app.post(
       GiayToCo: docs.map((id) => DOC_CODES[String(id)]).filter(Boolean).join(','),
       LaQuanNhan: donVi?.LoaiDV === 'DONVI',
       GhiChu: str(d.GhiChu ?? '', 250),
+      SoDienThoai: str(d.SoDienThoai ?? '', 15) || null,
     });
 
     const [row] = await query<Record<string, string>>(
@@ -549,7 +562,7 @@ app.get(
           ),
         }))
     );
-    return { title: r.title, note: r.note, columns: r.columns, rows, actions };
+    return { title: r.title, note: r.note, empty: r.empty, columns: r.columns, rows, actions };
   })
 );
 
@@ -580,7 +593,9 @@ app.post(
       }
       params[field.name] = value || null;
     }
-    await exec(action.proc, params);
+    // Thủ tục có thể trả một dòng ThongBao để hiện cho người dùng
+    const [result] = await exec<{ ThongBao?: string }>(action.proc, params);
+    return result?.ThongBao ? { thongBao: result.ThongBao } : undefined;
   })
 );
 
@@ -604,10 +619,8 @@ app.post(
   authed(async (req, u) => {
     if (u.MaNhom !== 'XU_LY_DIEM') throw new HttpError(403, 'Chỉ Tổ xử lý điểm được nhận tệp.');
     const loai = oneOf(req.body.loai, ['DIEM', 'NGUYENVONG'] as const);
-    const noiDung = typeof req.body.noiDung === 'string' ? req.body.noiDung : '';
+    const noiDung = typeof req.body.noiDung === 'string' ? req.body.noiDung.replace(/^\uFEFF/, '') : '';
     const maBam = sha256(noiDung);
-    const kemTheo = str(req.body.maBam ?? '', 64).toLowerCase();
-    if (kemTheo && kemTheo !== maBam) throw new HttpError(400, 'E-DT-01: Mã băm tệp không khớp mã băm kèm theo, tệp có thể đã bị sửa.');
     const lines = noiDung.split(/\r?\n/).map((l: string) => l.trim()).filter(Boolean);
     const header = (lines.shift() ?? '').toLowerCase().replace(/\s/g, '');
     const expected = loai === 'DIEM' ? 'cccd,mamon,namthi,diem' : 'cccd,madot,thutu,matohop';
@@ -626,14 +639,12 @@ app.post(
       if (!/^\d{1,2}$/.test(c[2] ?? '')) bad('thứ tự nguyện vọng sai');
       return { cccd: c[0], dot: c[1], thuTu: Number(c[2]), toHop: (c[3] ?? '').toUpperCase() };
     });
-    if (errors.length) throw new HttpError(400, `E-DT-01: ${errors.join('; ')}`);
-    const soBanGhi = num(req.body.soBanGhi, 1, 100000);
-    if (rows.length !== soBanGhi) throw new HttpError(400, `E-DT-02: Tệp có ${rows.length} bản ghi, biên bản ghi ${soBanGhi}.`);
-    const tongDiem = loai === 'DIEM' ? num(req.body.tongDiem, 0, 1000000) : null;
-    if (tongDiem !== null) {
-      const tong = Math.round(rows.reduce((s: number, r: { diem?: number }) => s + (r.diem ?? 0), 0) * 100) / 100;
-      if (tong !== Math.round(tongDiem * 100) / 100) throw new HttpError(400, `E-DT-02: Tổng điểm trong tệp là ${tong}, biên bản ghi ${tongDiem}.`);
-    }
+    if (errors.length) throw new HttpError(400, `Tệp có lỗi – ${errors.join('; ')}`);
+    if (rows.length === 0) throw new HttpError(400, 'Tệp không có dòng dữ liệu nào.');
+    // Số bản ghi và tổng điểm do hệ thống tự đếm, lưu lại cùng mã băm để tra soát
+    const soBanGhi = rows.length;
+    const tongDiem =
+      loai === 'DIEM' ? Math.round(rows.reduce((s: number, r: { diem?: number }) => s + (r.diem ?? 0), 0) * 100) / 100 : null;
     const [res] = await exec<{ MaLan: number }>('sp_NapTep', {
       TenDangNhap: u.TenDangNhap,
       Loai: loai,
@@ -643,7 +654,95 @@ app.post(
       TongDiem: tongDiem,
       DuLieu: JSON.stringify(rows),
     });
-    return { maLan: res.MaLan, soBanGhi, maBam };
+    return { maLan: res.MaLan, soBanGhi, tongDiem, maBam };
+  })
+);
+
+/* ---------- Màn hình Xử lý điểm: bảng điểm thí sinh của một đợt ---------- */
+app.get(
+  '/api/xu-ly-diem',
+  authed(async (req, u) => {
+    if (!['XU_LY_DIEM', 'LANH_DAO'].includes(u.MaNhom)) throw new HttpError(403, 'Bạn không có quyền xem màn hình này.');
+    const d = str(req.query.maDot ?? '', 10);
+    const [dot] = await query<{ MaDot: string; NamTS: number; TrangThai: string }>(
+      'SELECT MaDot, NamTS, TrangThai FROM DOTTS WHERE MaDot = @d',
+      { d }
+    );
+    if (!dot) throw new HttpError(404, 'Không tìm thấy đợt tuyển sinh.');
+    const [thiSinh, diem, monThi, lanNap, vanDe, [dem]] = await Promise.all([
+      query(
+        `SELECT h.MaHS, t.HoTen, h.MaToHop, h.TrangThai, v.DiemXetTuyen
+         FROM HOSO h JOIN THISINH_CB t ON t.MaTS = h.MaTS
+         LEFT JOIN NGUYENVONG v ON v.MaHS = h.MaHS AND v.ThuTu = 1
+         WHERE h.MaDot = @d AND h.TrangThai <> 'TRA_LAI' ORDER BY h.MaHS`,
+        { d }
+      ),
+      query(
+        `SELECT h.MaHS, m.MaMon, x.Diem
+         FROM HOSO h JOIN TOHOP_MON m ON m.MaToHop = h.MaToHop
+         LEFT JOIN DIEMTHI x ON x.MaTS = h.MaTS AND x.MaMon = m.MaMon AND x.NamThi = @nam
+         WHERE h.MaDot = @d AND h.TrangThai <> 'TRA_LAI'`,
+        { d, nam: dot.NamTS }
+      ),
+      query('SELECT MaMon, TenMon FROM MONTHI'),
+      query(
+        `SELECT TOP 6 l.MaLan, l.Loai, l.TenTep, l.SoBanGhi, l.TongDiem, CONVERT(CHAR(16), l.ThoiDiem, 120) AS ThoiDiem
+         FROM LANNHAP_TEP l ORDER BY l.MaLan DESC`
+      ),
+      query(
+        `SELECT TOP 200 * FROM (
+           SELECT N'Điểm thi' AS Loai, x.MaLan, x.Dong, CONCAT(x.MaMon, N' ', x.NamThi, N' = ', x.Diem) AS NoiDung, x.KetQua,
+                  ISNULL(h.MaHS, N'') AS MaHS
+           FROM TAM_DIEMTHI x LEFT JOIN THISINH_BM b ON b.SoCCCD_Bam = x.SoCCCD_Bam
+           OUTER APPLY (SELECT TOP 1 MaHS FROM HOSO WHERE MaTS = b.MaTS ORDER BY NgayNhan DESC) h
+           WHERE x.KetQua IS NOT NULL AND x.KetQua <> N'Đã nạp'
+           UNION ALL
+           SELECT N'Nguyện vọng', x.MaLan, x.Dong, CONCAT(N'NV', x.ThuTu, N' – ', x.MaToHop), x.KetQua, ISNULL(x.MaHS, N'')
+           FROM TAM_NGUYENVONG x WHERE x.MaDot = @d AND x.KetQua IS NOT NULL AND x.KetQua <> N'Hợp lệ') r
+         ORDER BY MaLan DESC, Dong`,
+        { d }
+      ),
+      query(
+        `SELECT (SELECT COUNT(*) FROM TAM_DIEMTHI WHERE KetQua IS NULL)
+              + (SELECT COUNT(*) FROM TAM_NGUYENVONG WHERE KetQua IS NULL AND MaDot = @d) AS ChuaDoiChieu`,
+        { d }
+      ),
+    ]);
+    return { dot, thiSinh, diem, monThi, lanNap, vanDe, chuaDoiChieu: (dem as { ChuaDoiChieu: number }).ChuaDoiChieu };
+  })
+);
+
+/* Đối chiếu rồi tính điểm xét tuyển của cả đợt trong một lần bấm */
+app.post(
+  '/api/xu-ly-diem/chay',
+  authed(async (req, u) => {
+    if (u.MaNhom !== 'XU_LY_DIEM') throw new HttpError(403, 'Chỉ Tổ xử lý điểm được chạy.');
+    const maDot = str(req.body.maDot ?? '', 10);
+    await exec('sp_DoiChieu', { TenDangNhap: u.TenDangNhap, MaDot: maDot });
+    await exec('sp_TinhDiemLo', { TenDangNhap: u.TenDangNhap, MaDot: maDot });
+  })
+);
+
+/* Sửa (hoặc thêm) điểm một môn, rồi tính lại điểm xét tuyển của hồ sơ nếu đủ môn */
+app.post(
+  '/api/diem-thi',
+  authed(async (req, u) => {
+    if (u.MaNhom !== 'XU_LY_DIEM') throw new HttpError(403, 'Chỉ Tổ xử lý điểm được sửa điểm.');
+    const maHS = str(req.body.maHS ?? '', 12);
+    const maMon = str(req.body.maMon ?? '', 5);
+    const diem = num(req.body.diem, 0, 10);
+    const [hs] = await query<{ NamTS: number; TrangThai: string }>(
+      'SELECT d.NamTS, d.TrangThai FROM HOSO h JOIN DOTTS d ON d.MaDot = h.MaDot WHERE h.MaHS = @maHS',
+      { maHS }
+    );
+    if (!hs) throw new HttpError(404, 'Không tìm thấy hồ sơ.');
+    if (hs.TrangThai !== 'MO') throw new HttpError(400, 'Đợt đã khóa, điểm chỉ sửa qua yêu cầu thay đổi.');
+    await exec('sp_LuuDiemThi', { TenDangNhap: u.TenDangNhap, MaHS: maHS, MaMon: maMon, NamThi: hs.NamTS, Diem: diem });
+    try {
+      await exec('sp_TinhDiemXetTuyen', { TenDangNhap: u.TenDangNhap, MaHS: maHS, NamThi: hs.NamTS });
+    } catch {
+      // chưa đủ môn hoặc hồ sơ chưa ở trạng thái tính điểm: giữ nguyên, bảng sẽ báo thiếu
+    }
   })
 );
 

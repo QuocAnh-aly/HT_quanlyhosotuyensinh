@@ -16,7 +16,8 @@ export type TrangThaiHoSo =
   | 'DA_NHAP_HOC'
   | 'KHONG_NHAP_HOC';
 
-export type ToHopXetTuyen = 'A00' | 'A01' | 'D01' | 'C00';
+/** Mã tổ hợp lấy từ danh mục TOHOP trong CSDL (Quản trị thêm được tổ hợp mới) */
+export type ToHopXetTuyen = string;
 
 export type TrangThaiDiemChuan = 'DU_KIEN' | 'DA_DUYET';
 
@@ -164,6 +165,15 @@ export interface NHATKY {
   MaBam: string;
 }
 
+export interface TOHOP {
+  MaToHop: string;
+  TenToHop: string;
+  /** Tên 3 môn, ví dụ "Toán – Hóa học – Vật lý" */
+  Mon: string;
+  /** Được chọn khi tiếp nhận hồ sơ (đã bật và đủ 3 môn) */
+  DungXetTuyen: boolean;
+}
+
 export interface DatabaseState {
   NGANH: NGANH[];
   DOTTS: DOTTS[];
@@ -176,6 +186,7 @@ export interface DatabaseState {
   DIEMCHUAN: DIEMCHUAN[];
   NHAPHOC: NHAPHOC[];
   KEHOACH_TIEPNHAN: KEHOACH_TIEPNHAN[];
+  TOHOP: TOHOP[];
   NGUOIDUNG: NGUOIDUNG[];
   NHATKY: NHATKY[];
 }

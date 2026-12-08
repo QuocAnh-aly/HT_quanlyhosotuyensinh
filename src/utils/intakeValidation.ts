@@ -20,8 +20,20 @@ export const REQUIRED_DOCUMENTS: RequiredDocumentItem[] = [
   { id: 'GIAY_KS_ANH', label: 'Bản sao Giấy khai sinh & 04 ảnh 4×6 nền xanh' },
 ];
 
-/** Tổ hợp xét tuyển của học viện (xét chung, không theo ngành) */
-export const VALID_TO_HOP: ToHopXetTuyen[] = ['A00', 'A01'];
+/** Tổ hợp được nhận hồ sơ: lấy từ danh mục TOHOP (Quản trị bật "Dùng xét tuyển") */
+export function toHopXetTuyen(db: DatabaseState): ToHopXetTuyen[] {
+  return (db.TOHOP ?? []).filter((t) => t.DungXetTuyen).map((t) => t.MaToHop);
+}
+
+/** Lý do tổ hợp không dùng được, hoặc null nếu hợp lệ */
+export function loiToHop(maToHop: string, db: DatabaseState): string | null {
+  const ds = db.TOHOP ?? [];
+  if (ds.length === 0) return null; // chưa tải danh mục: để máy chủ kiểm tra
+  const th = ds.find((t) => t.MaToHop === maToHop);
+  if (!th) return `Tổ hợp ${maToHop} không có trong danh mục.`;
+  if (!th.DungXetTuyen) return `Tổ hợp ${maToHop} không dùng để xét tuyển (đang nhận: ${toHopXetTuyen(db).join(', ')}).`;
+  return null;
+}
 
 export interface IntakeCandidateDraft {
   HoTen: string;
@@ -34,6 +46,7 @@ export interface IntakeCandidateDraft {
   ToHop: ToHopXetTuyen;
   CCCD: string;
   DiaChi: string;
+  SoDienThoai?: string;
   SucKhoeDat: boolean;
   SucKhoeMoTa: string;
   LyLichDat: boolean;
@@ -93,13 +106,16 @@ export function evaluateIntakeRules(
     blockingErrors.push('Thiếu ngày sinh thí sinh.');
   }
 
+  const sdt = (draft.SoDienThoai ?? '').replace(/[\s.]/g, '');
+  if (sdt && !/^0\d{9}$/.test(sdt)) {
+    blockingErrors.push('Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0.');
+  }
   if (!draft.DiaChi.trim()) {
     blockingErrors.push('Thiếu địa chỉ thường trú.');
   }
 
-  if (!VALID_TO_HOP.includes(draft.ToHop)) {
-    blockingErrors.push(`Tổ hợp ${draft.ToHop} không hợp lệ (chỉ nhận: ${VALID_TO_HOP.join(', ')}).`);
-  }
+  const saiToHop = loiToHop(draft.ToHop, db);
+  if (saiToHop) blockingErrors.push(saiToHop);
 
   const checkedSet = new Set(draft.CheckedDocIds);
   const missingDocuments = REQUIRED_DOCUMENTS.filter((doc) => !checkedSet.has(doc.id));

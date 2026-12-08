@@ -138,7 +138,7 @@ Giao diện React gọi máy chủ API Express (`server/`), dữ liệu nằm tr
 ```bash
 # tại thư mục Tuy-n-sinh
 npm install --legacy-peer-deps   # cài phụ thuộc
-# tạo CSDL: chạy database/01..09 (xem database/README.md)
+# tạo CSDL: chạy database/01..10 (xem database/README.md)
 npm run api        # cửa sổ 1: máy chủ API tại http://127.0.0.1:3001
 npm run dev        # cửa sổ 2: giao diện tại http://localhost:3000
 ```

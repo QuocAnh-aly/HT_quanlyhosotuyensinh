@@ -33,6 +33,7 @@ export interface Resource {
   query?: string;
   procedure?: string; // thủ tục trả danh sách (nhận @TenDangNhap)
   logView?: string; // ghi NHATKY hành động VIEW mỗi lần mở (dữ liệu Mật)
+  empty?: string; // câu hiện khi danh sách trống
   actions: Action[];
 }
 
@@ -44,6 +45,7 @@ const optional = { required: false };
 const HOSO = "SELECT h.MaHS AS value, h.MaHS + N' — ' + t.HoTen AS label FROM HOSO h JOIN THISINH_CB t ON t.MaTS=h.MaTS ORDER BY h.MaHS";
 const ADMIN: Role[] = ['QUAN_TRI'];
 const MON = 'SELECT MaMon AS value, TenMon AS label FROM MONTHI ORDER BY MaMon';
+const CO_KHONG = "SELECT 1 AS value, N'Có' AS label UNION ALL SELECT 0, N'Không'";
 const DOT_MO = "SELECT MaDot AS value, MaDot AS label FROM DOTTS WHERE TrangThai='MO'";
 const PLAN: Role[] = ['QUAN_TRI', 'THU_KY'];
 const ISR: Role[] = ['LANH_DAO', 'TIEP_NHAN_NH'];
@@ -192,7 +194,8 @@ export const RESOURCES: Record<string, Resource> = {
   },
   dauhieu: {
     title: 'Dấu hiệu nghi vấn',
-    note: 'Bấm Chạy quy tắc để quét tự động (I03 trùng số điện thoại, I04 tin báo, I05 điểm lệch, I06 đơn vị trả lại nhiều); vẫn ghi tay được. Mỗi lần mở được ghi nhật ký.',
+    note: 'Bấm Chạy quy tắc để quét: I03 trùng số điện thoại (≥ 3 hồ sơ cùng đơn vị), I04 hồ sơ nêu trong tin báo, I05 điểm xét tuyển lệch điểm thi, I06 đơn vị trả lại ≥ 30% hồ sơ. Có thể ghi tay.',
+    empty: 'Chưa có dấu hiệu. Thêm tin báo có gắn hồ sơ rồi bấm Chạy quy tắc, hoặc bấm Ghi dấu hiệu.',
     roles: ISR,
     logView: 'DAUHIEU_NGHIVAN',
     columns: [['MaDH', 'Số'], ['MaHS', 'Hồ sơ / đơn vị'], ['TenQT', 'Dấu hiệu'], ['GiaTriDo', 'Giá trị đo'], ['ThoiDiem', 'Phát hiện'], ['TrangThai', 'Trạng thái']],
@@ -205,6 +208,7 @@ export const RESOURCES: Record<string, Resource> = {
   ruiro: {
     title: 'Điểm rủi ro hồ sơ',
     note: 'Từ 0,6 trở lên: đề nghị trinh sát. Điểm chỉ là căn cứ xác minh, không tự loại thí sinh.',
+    empty: 'Chưa có hồ sơ nào có điểm rủi ro. Điểm được tính từ các dấu hiệu nghi vấn.',
     roles: ISR,
     logView: 'DIEMRUIRO',
     columns: [['MaHS', 'Hồ sơ'], ['HoTen', 'Họ tên'], ['DiemRuiRo', 'Điểm rủi ro'], ['DeXuat', 'Đề xuất'], ['XacMinh', 'Xác minh']],
@@ -227,16 +231,18 @@ export const RESOURCES: Record<string, Resource> = {
   },
   tohop: {
     title: 'Tổ hợp và môn thi',
-    note: 'Không đổi được môn của tổ hợp đã có hồ sơ.',
+    note: 'Chỉ tổ hợp “Dùng xét tuyển: Có” mới chọn được khi tiếp nhận hồ sơ. Không đổi được môn của tổ hợp đã có hồ sơ. Thêm môn mới trước rồi mới tạo tổ hợp dùng môn đó.',
     roles: ADMIN,
-    columns: [['MaToHop', 'Mã'], ['TenToHop', 'Tên tổ hợp'], ['Mon1', 'Môn 1'], ['Mon2', 'Môn 2'], ['Mon3', 'Môn 3']],
-    query: `SELECT t.MaToHop, t.TenToHop, MAX(IIF(m.r=1, m.MaMon, NULL)) AS Mon1, MAX(IIF(m.r=2, m.MaMon, NULL)) AS Mon2, MAX(IIF(m.r=3, m.MaMon, NULL)) AS Mon3
-      FROM TOHOP t LEFT JOIN (SELECT MaToHop, MaMon, ROW_NUMBER() OVER (PARTITION BY MaToHop ORDER BY MaMon) AS r FROM TOHOP_MON) m ON m.MaToHop=t.MaToHop
-      GROUP BY t.MaToHop, t.TenToHop ORDER BY t.MaToHop`,
+    columns: [['MaToHop', 'Mã'], ['TenToHop', 'Tên tổ hợp'], ['Mon1', 'Môn 1'], ['Mon2', 'Môn 2'], ['Mon3', 'Môn 3'], ['DungXT', 'Dùng xét tuyển'], ['SoHoSo', 'Số hồ sơ']],
+    query: `SELECT t.MaToHop, t.TenToHop, MAX(IIF(m.r=1, m.MaMon, NULL)) AS Mon1, MAX(IIF(m.r=2, m.MaMon, NULL)) AS Mon2, MAX(IIF(m.r=3, m.MaMon, NULL)) AS Mon3,
+        IIF(t.DungXetTuyen = 1, N'Có', N'Không') AS DungXT, CAST(t.DungXetTuyen AS INT) AS DungXetTuyen,
+        (SELECT COUNT(*) FROM HOSO h WHERE h.MaToHop = t.MaToHop) AS SoHoSo
+      FROM TOHOP t LEFT JOIN (SELECT MaToHop, MaMon, ROW_NUMBER() OVER (PARTITION BY MaToHop ORDER BY IIF(MaMon='TOAN',0,1), MaMon) AS r FROM TOHOP_MON) m ON m.MaToHop=t.MaToHop
+      GROUP BY t.MaToHop, t.TenToHop, t.DungXetTuyen ORDER BY t.MaToHop`,
     actions: [
-      { id: 'them', label: 'Thêm tổ hợp', proc: 'sp_LuuToHop', roles: ADMIN, fields: [f('MaToHop', 'Mã tổ hợp (3 ký tự)'), f('TenToHop', 'Tên tổ hợp'), select('Mon1', 'Môn 1', MON), select('Mon2', 'Môn 2', MON), select('Mon3', 'Môn 3', MON)] },
-      { id: 'mon', label: 'Thêm/sửa môn thi', proc: 'sp_LuuMonThi', roles: ADMIN, fields: [f('MaMon', 'Mã môn'), f('TenMon', 'Tên môn')] },
-      { id: 'sua', label: 'Sửa', proc: 'sp_LuuToHop', roles: ADMIN, row: true, keys: ['MaToHop'], fields: [f('TenToHop', 'Tên tổ hợp'), select('Mon1', 'Môn 1', MON), select('Mon2', 'Môn 2', MON), select('Mon3', 'Môn 3', MON)] },
+      { id: 'them', label: 'Thêm tổ hợp', proc: 'sp_LuuToHop', roles: ADMIN, fields: [f('MaToHop', 'Mã tổ hợp (3 ký tự, ví dụ A02)'), f('TenToHop', 'Tên tổ hợp'), select('Mon1', 'Môn 1', MON), select('Mon2', 'Môn 2', MON), select('Mon3', 'Môn 3', MON), select('DungXetTuyen', 'Dùng xét tuyển', CO_KHONG)] },
+      { id: 'mon', label: 'Thêm/sửa môn thi', proc: 'sp_LuuMonThi', roles: ADMIN, fields: [f('MaMon', 'Mã môn (viết hoa, ví dụ SINH)'), f('TenMon', 'Tên môn')] },
+      { id: 'sua', label: 'Sửa', proc: 'sp_LuuToHop', roles: ADMIN, row: true, keys: ['MaToHop'], fields: [f('TenToHop', 'Tên tổ hợp'), select('Mon1', 'Môn 1', MON), select('Mon2', 'Môn 2', MON), select('Mon3', 'Môn 3', MON), select('DungXetTuyen', 'Dùng xét tuyển', CO_KHONG)] },
     ],
   },
   uutien: {
@@ -345,7 +351,8 @@ export const RESOURCES: Record<string, Resource> = {
   },
   canhbao: {
     title: 'Cảnh báo an ninh',
-    note: 'Tổng hợp từ nhật ký: chuỗi băm không khớp, sửa dữ liệu sau khóa, xuất trên 500 bản ghi, đăng nhập ngoài giờ, tài khoản bị khóa.',
+    note: 'Tổng hợp từ nhật ký: chuỗi băm không khớp, sửa dữ liệu sau khóa, xuất trên 500 bản ghi, đăng nhập ngoài giờ (trước 7h, sau 18h, thứ Bảy, Chủ nhật), tài khoản bị khóa do sai mật khẩu 5 lần.',
+    empty: 'Không có cảnh báo nào. Hệ thống đang an toàn.',
     roles: ['LANH_DAO', 'QUAN_TRI'],
     columns: [['Muc', 'Mức'], ['Loai', 'Cảnh báo'], ['ThoiDiem', 'Thời điểm'], ['NguoiDung', 'Người dùng'], ['ChiTiet', 'Chi tiết']],
     procedure: 'sp_DanhSachCanhBao',

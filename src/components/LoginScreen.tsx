@@ -85,6 +85,9 @@ export function LoginScreen({
       <header className="bg-[#0F766E] text-white border-b border-[#115E59]">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
+            <span className="w-14 h-14 shrink-0 rounded-lg bg-white p-1.5 flex items-center justify-center">
+              <img src="/logo-mta.png" alt="Logo Học viện KTQS" className="max-w-full max-h-full object-contain" />
+            </span>
             <div>
               <p className="text-xs font-medium text-[#D6B975] tracking-wide">
                 Bộ Quốc phòng · Hội đồng Tuyển sinh Quân sự

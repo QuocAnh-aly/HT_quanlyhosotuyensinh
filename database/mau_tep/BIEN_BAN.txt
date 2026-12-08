@@ -1,4 +1,0 @@
-Biên bản kèm tệp (dữ liệu giả lập, dùng để thử mục 4.2):
-- diem_thi_mau.csv: 4 bản ghi, tổng điểm 30.8
-- nguyen_vong_mau.csv: 4 bản ghi (nguyện vọng vào học viện, không chọn ngành)
-Mã băm SHA-256 hiển thị trên màn hình sau khi chọn tệp; nếu nhập mã băm kèm theo thì phải khớp.

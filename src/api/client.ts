@@ -30,7 +30,11 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
   }
   const data = await res.json().catch(() => null);
   if (!res.ok || data === null) {
-    throw new ApiError(res.status, data?.error ?? 'Không kết nối được máy chủ API (đã chạy "npm run api" chưa?).');
+    const fallback =
+      res.status === 404
+        ? 'Máy chủ API là bản cũ, chưa có chức năng này. Hãy tắt và chạy lại "npm run api".'
+        : 'Không kết nối được máy chủ API (đã chạy "npm run api" chưa?).';
+    throw new ApiError(res.status, data?.error ?? fallback);
   }
   return data as T;
 }

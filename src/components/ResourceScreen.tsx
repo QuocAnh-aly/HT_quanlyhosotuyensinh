@@ -25,6 +25,7 @@ interface Action {
 interface Screen {
   title: string;
   note?: string;
+  empty?: string;
   columns: [string, string][];
   rows: Row[];
   actions: Action[];
@@ -71,11 +72,11 @@ export function ResourceScreen({ name, onChanged, onError, onDone }: Props) {
     if (!editing) return;
     setBusy(true);
     try {
-      await apiPost(`/r/${name}/${editing.action.id}`, { row: editing.row, values });
+      const res = await apiPost<{ thongBao?: string } | null>(`/r/${name}/${editing.action.id}`, { row: editing.row, values });
       setEditing(null);
       setVersion((v) => v + 1);
       await onChanged();
-      onDone(`Đã thực hiện: ${editing.action.label}.`);
+      onDone(res?.thongBao ?? `Đã thực hiện: ${editing.action.label}.`);
     } catch (err) {
       onError(err);
     } finally {
@@ -165,7 +166,7 @@ export function ResourceScreen({ name, onChanged, onError, onDone }: Props) {
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={screen.columns.length + 1} className="px-4 py-8 text-center text-slate-500">
-                    Chưa có dữ liệu.
+                    {screen.empty ?? 'Chưa có dữ liệu.'}
                   </td>
                 </tr>
               )}

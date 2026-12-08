@@ -70,7 +70,7 @@ function buildDefaultPlansFromDb(db: DatabaseState): CutoffPlan[] {
 
 const EMPTY_DB: DatabaseState = {
   NGANH: [], DOTTS: [], DONVI_ST: [], CHITIEU: [], THISINH_CB: [], THISINH_BM: [], HOSO: [],
-  THEODOI_HS: [], DIEMCHUAN: [], NHAPHOC: [], KEHOACH_TIEPNHAN: [], NGUOIDUNG: [], NHATKY: [],
+  THEODOI_HS: [], DIEMCHUAN: [], NHAPHOC: [], KEHOACH_TIEPNHAN: [], TOHOP: [], NGUOIDUNG: [], NHATKY: [],
 };
 
 export interface AuditCheck {

@@ -71,11 +71,18 @@ export function AppShell({
     <>
       <div className="h-16 shrink-0 px-4 border-b border-white/10 flex items-center">
         {narrow ? (
-          <span className="text-xs font-bold text-slate-300">TS</span>
+          <span className="mx-auto w-10 h-10 rounded-lg bg-white p-1 flex items-center justify-center">
+            <img src="/logo-mta.png" alt="Logo Học viện KTQS" className="max-w-full max-h-full object-contain" />
+          </span>
         ) : (
-          <div className="min-w-0">
-            <div className="text-sm font-bold truncate">Học viện KTQS</div>
-            <div className="text-[11px] text-slate-400 truncate">Quản lý tuyển sinh</div>
+          <div className="min-w-0 flex items-center gap-3">
+            <span className="w-11 h-11 shrink-0 rounded-lg bg-white p-1 flex items-center justify-center">
+              <img src="/logo-mta.png" alt="Logo Học viện KTQS" className="max-w-full max-h-full object-contain" />
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">Học viện KTQS</div>
+              <div className="text-[11px] text-slate-400 truncate">Quản lý tuyển sinh</div>
+            </div>
           </div>
         )}
       </div>
